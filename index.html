@@ -1,0 +1,672 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🌌 ECOS do Vácuo - Nave 3D com Menu no Canto</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', 'Fira Code', monospace;
+            overflow: hidden;
+            background: #000;
+        }
+
+        /* Canvas Three.js ocupa tela toda */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Interface do jogo - MENU NO CANTO INFERIOR DIREITO */
+        .game-interface {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            pointer-events: none;
+            max-width: 380px;
+            width: calc(100% - 40px);
+        }
+
+        /* Container estilo cockpit transparente */
+        .game-container {
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            border: 1px solid rgba(0, 255, 255, 0.5);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 20px rgba(0,255,255,0.15);
+            overflow: hidden;
+            padding: 12px 16px;
+            pointer-events: auto;
+            transition: all 0.2s;
+        }
+
+        .game-container:hover {
+            border-color: rgba(0, 255, 255, 0.8);
+            box-shadow: 0 0 25px rgba(0,255,255,0.3);
+        }
+
+        .title {
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: #0ff;
+            text-shadow: 0 0 6px #0ff, 0 0 10px #0aa;
+            border-bottom: 1px dashed #2affaa66;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+        }
+
+        .sub {
+            text-align: center;
+            color: #8aaaff;
+            font-size: 0.6rem;
+            margin-top: -8px;
+            margin-bottom: 12px;
+        }
+
+        /* Recursos compactos */
+        .resources {
+            background: #010a14cc;
+            border-radius: 16px;
+            padding: 8px;
+            margin-bottom: 12px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .resource-card {
+            background: #05161e80;
+            border-radius: 12px;
+            padding: 5px 8px;
+            text-align: center;
+        }
+
+        .resource-name {
+            font-weight: bold;
+            font-size: 0.7rem;
+            color: #ccf;
+        }
+
+        .bar-bg {
+            background: #1a2a33;
+            border-radius: 40px;
+            height: 10px;
+            width: 100%;
+            margin: 4px 0;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            width: 100%;
+            height: 100%;
+            border-radius: 40px;
+            transition: width 0.2s ease;
+        }
+
+        .resource-value {
+            font-size: 0.65rem;
+            color: #eee;
+        }
+
+        /* Área de status compacta */
+        .status-area {
+            background: #010d16cc;
+            border-left: 3px solid #0ff;
+            padding: 8px 10px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: #cef;
+            max-height: 70px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+        }
+
+        .status-area::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        /* Ações em grid compacto */
+        .actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .action-btn {
+            background: #0a1428;
+            border: 1px solid #2affaa88;
+            color: #bff;
+            font-family: monospace;
+            font-weight: bold;
+            font-size: 0.7rem;
+            padding: 6px 4px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: 0.1s linear;
+            text-align: center;
+            pointer-events: auto;
+        }
+
+        .action-btn:hover {
+            background: #0ff22a20;
+            border-color: #0ff;
+            transform: scale(0.96);
+        }
+
+        .reset-btn {
+            background: #2a1f3a;
+            border-color: #f66;
+            color: #fbb;
+            width: 100%;
+            margin-top: 5px;
+            font-size: 0.7rem;
+            padding: 7px;
+        }
+
+        .reset-btn:hover {
+            background: #6a2040cc;
+            border-color: #f88;
+        }
+
+        .footer {
+            font-size: 0.55rem;
+            text-align: center;
+            color: #6a8faa;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid #2affaa33;
+        }
+
+        /* Indicador da janela flutuante */
+        .window-indicator {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(8px);
+            padding: 5px 12px;
+            border-radius: 20px;
+            color: #0ff;
+            font-size: 0.7rem;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 20;
+            border-left: 2px solid cyan;
+        }
+
+        /* Responsivo: em telas menores, menu ocupa mais espaço */
+        @media (max-width: 550px) {
+            .game-interface {
+                bottom: 10px;
+                right: 10px;
+                max-width: calc(100% - 20px);
+            }
+            .game-container {
+                padding: 10px 12px;
+            }
+            .action-btn {
+                font-size: 0.65rem;
+                padding: 5px 3px;
+            }
+            .title {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div class="window-indicator">🪟 JANELA DO COCKPIT | Visão para o espaço 🌌</div>
+    
+    <div class="game-interface">
+        <div class="game-container">
+            <div class="title">🚀 ECOS do VÁCUO</div>
+            <div class="sub">● SOBREVIVÊNCIA ● | resgate em 10 dias</div>
+
+            <div class="resources" id="resourcesPanel"></div>
+            <div class="status-area" id="statusMessage">🌀 Inicializando...</div>
+            
+            <div class="actions-grid" id="actionsContainer"></div>
+            <button class="action-btn reset-btn" id="resetGameBtn">🔄 REINICIAR MISSÃO</button>
+            <div class="footer">[ cada ação = 1h ] • consumo noturno • olhe pela janela</div>
+        </div>
+    </div>
+
+    <!-- Import Three.js e extensões -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        
+        // ---------- CENA 3D: NAVE + ESPAÇO + JANELA INTERIOR ----------
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x010115);
+        scene.fog = new THREE.FogExp2(0x010115, 0.0006);
+        
+        // Câmera (posição dentro da cabine, olhando pela janela)
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(2, 1.2, 3.5);
+        camera.lookAt(0, 0.5, -2);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+        
+        // CSS2DRenderer para textos
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        container.appendChild(labelRenderer.domElement);
+        
+        // ----- ILUMINAÇÃO -----
+        const ambientLight = new THREE.AmbientLight(0x222222);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1);
+        mainLight.position.set(5, 10, 7);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+        const fillLight = new THREE.PointLight(0x4466cc, 0.35);
+        fillLight.position.set(1, 2, 3);
+        scene.add(fillLight);
+        const cockpitLight = new THREE.PointLight(0xffaa66, 0.5);
+        cockpitLight.position.set(0.5, 1.2, 1);
+        scene.add(cockpitLight);
+        
+        // ----- FUNDO: ESTRELAS + NEBULOSA -----
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 2200;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 900;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 600;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 180 - 80;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.7 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+        
+        // Nebulosa
+        const nebulaTexture = (color) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(16, 16, 14, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = 'rgba(255,255,200,0.7)';
+            ctx.beginPath();
+            ctx.arc(16, 16, 6, 0, 2*Math.PI);
+            ctx.fill();
+            return new THREE.CanvasTexture(canvas);
+        };
+        const nebulaMat = new THREE.SpriteMaterial({ map: nebulaTexture('#88aaff'), color: 0x88aaff, transparent: true, opacity: 0.12 });
+        const nebulaSprite = new THREE.Sprite(nebulaMat);
+        nebulaSprite.scale.set(20, 13, 1);
+        nebulaSprite.position.set(-18, 9, -45);
+        scene.add(nebulaSprite);
+        
+        // ----- CONSTRUÇÃO DA NAVE (interior)-----
+        const shipGroup = new THREE.Group();
+        
+        const cockpitInterior = new THREE.Group();
+        // chão
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x334455, roughness: 0.7, metalness: 0.4 });
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 3.5), floorMat);
+        floor.position.set(0, -0.5, 0);
+        floor.receiveShadow = true;
+        cockpitInterior.add(floor);
+        
+        // paredes laterais
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.3, metalness: 0.7 });
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 3.2), wallMat);
+        leftWall.position.set(-1.9, 0.2, 0);
+        leftWall.castShadow = true;
+        cockpitInterior.add(leftWall);
+        
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 3.2), wallMat);
+        rightWall.position.set(1.9, 0.2, 0);
+        rightWall.castShadow = true;
+        cockpitInterior.add(rightWall);
+        
+        // teto
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x556677, metalness: 0.8 });
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.1, 3), roofMat);
+        roof.position.set(0, 0.9, 0);
+        roof.castShadow = true;
+        cockpitInterior.add(roof);
+        
+        // JANELA FRONTAL (vidro)
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xaaddff, metalness: 0.9, roughness: 0.2, transparent: true, opacity: 0.35, emissive: 0x112233 });
+        const frontWindow = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 0.08), glassMat);
+        frontWindow.position.set(0, 0.35, -1.7);
+        frontWindow.castShadow = false;
+        cockpitInterior.add(frontWindow);
+        
+        // moldura
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x88aacc, metalness: 0.85 });
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 0.1), frameMat);
+        frame.position.set(0, 0.35, -1.68);
+        cockpitInterior.add(frame);
+        
+        // painel de controle
+        const panelMat = new THREE.MeshStandardMaterial({ color: 0x1a2a33, emissive: 0x113355 });
+        const controlPanel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 0.8), panelMat);
+        controlPanel.position.set(0, -0.2, -1.2);
+        cockpitInterior.add(controlPanel);
+        
+        // botões
+        const buttonMat = new THREE.MeshStandardMaterial({ color: 0xff3366, emissive: 0x441122 });
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), buttonMat);
+        btn.position.set(0.4, -0.05, -0.85);
+        cockpitInterior.add(btn);
+        const btn2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0x33ff66, emissive: 0x226633 }));
+        btn2.position.set(-0.3, -0.05, -0.85);
+        cockpitInterior.add(btn2);
+        
+        // cadeira
+        const seatMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b });
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.9), seatMat);
+        seatBase.position.set(0, -0.3, 0.6);
+        seatBase.castShadow = true;
+        cockpitInterior.add(seatBase);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.15), seatMat);
+        seatBack.position.set(0, 0.1, 1.05);
+        cockpitInterior.add(seatBack);
+        
+        shipGroup.add(cockpitInterior);
+        
+        // exterior da nave
+        const hullMat = new THREE.MeshStandardMaterial({ color: 0x557799, metalness: 0.7, roughness: 0.4 });
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.2, 16), hullMat);
+        nose.position.set(0, 0.1, -2.2);
+        shipGroup.add(nose);
+        
+        const leftWing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 1.2), hullMat);
+        leftWing.position.set(-1.4, -0.2, -0.8);
+        leftWing.castShadow = true;
+        shipGroup.add(leftWing);
+        
+        const rightWing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 1.2), hullMat);
+        rightWing.position.set(1.4, -0.2, -0.8);
+        rightWing.castShadow = true;
+        shipGroup.add(rightWing);
+        
+        const engineGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff2200 }));
+        engineGlow.position.set(0, -0.1, 1.6);
+        shipGroup.add(engineGlow);
+        
+        scene.add(shipGroup);
+        
+        // Poeira cósmica
+        const dustGeo = new THREE.BufferGeometry();
+        const dustCount = 500;
+        const dustPositions = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount; i++) {
+            dustPositions[i*3] = (Math.random() - 0.5) * 9;
+            dustPositions[i*3+1] = (Math.random() - 0.5) * 5;
+            dustPositions[i*3+2] = (Math.random() - 0.5) * 4 - 4;
+        }
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        const dustMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.02, transparent: true });
+        const dustParticles = new THREE.Points(dustGeo, dustMat);
+        scene.add(dustParticles);
+        
+        // Animação
+        let time = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.008;
+            shipGroup.position.y = Math.sin(time * 0.6) * 0.02;
+            shipGroup.rotation.z = Math.sin(time * 0.4) * 0.01;
+            shipGroup.rotation.x = Math.sin(time * 0.5) * 0.005;
+            
+            dustParticles.rotation.y += 0.002;
+            stars.rotation.y += 0.0004;
+            
+            // pequeno movimento da câmera
+            const cameraBob = Math.sin(time * 1.2) * 0.008;
+            camera.position.y = 1.2 + cameraBob;
+            camera.lookAt(0, 0.3, -2.2);
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // ---- JOGO ECOS DO VÁCUO (integrado) ----
+        let gameState = {
+            day: 1,
+            hour: 8,
+            energy: 70,
+            oxygen: 80,
+            food: 60,
+            integrity: 100,
+            gameOver: false,
+            rescued: false,
+            message: "🧑‍🚀 Menu no canto. Olhe pela janela e sobreviva!"
+        };
+        
+        let ecoActive = false;
+        const MAX_VAL = 100;
+        
+        function clamp() {
+            gameState.energy = Math.min(MAX_VAL, Math.max(0, gameState.energy));
+            gameState.oxygen = Math.min(MAX_VAL, Math.max(0, gameState.oxygen));
+            gameState.food = Math.min(MAX_VAL, Math.max(0, gameState.food));
+            gameState.integrity = Math.min(MAX_VAL, Math.max(0, gameState.integrity));
+        }
+        
+        function getPenalty() {
+            let missing = 100 - gameState.integrity;
+            return 1 + (missing / 100) * 0.8;
+        }
+        
+        function advanceHour() {
+            if (gameState.gameOver || gameState.rescued) return;
+            gameState.hour++;
+            if (gameState.hour >= 24) {
+                gameState.day++;
+                gameState.hour = 0;
+                let penalty = getPenalty();
+                let energyCost = Math.floor(12 * penalty);
+                let oxygenCost = Math.floor(10 * penalty);
+                let foodCost = Math.floor(15 * penalty);
+                if (ecoActive) {
+                    energyCost = Math.floor(energyCost * 0.65);
+                    oxygenCost = Math.floor(oxygenCost * 0.65);
+                    foodCost = Math.floor(foodCost * 0.65);
+                    gameState.message = `🛡️ ECONÔMICO: consumo reduzido!\n`;
+                    ecoActive = false;
+                } else { gameState.message = ""; }
+                gameState.energy -= energyCost;
+                gameState.oxygen -= oxygenCost;
+                gameState.food -= foodCost;
+                clamp();
+                gameState.message += `🌙 DIA ${gameState.day-1} → ${gameState.day}\n🔻 -${energyCost}⚡, -${oxygenCost}💨, -${foodCost}🍞`;
+                renderGameUI();
+                checkGameOver();
+            }
+            renderGameUI();
+        }
+        
+        function checkGameOver() {
+            if (gameState.gameOver || gameState.rescued) return;
+            if (gameState.energy <= 0 || gameState.oxygen <= 0 || gameState.food <= 0) {
+                gameState.gameOver = true;
+                gameState.message = "💀 FALHA TOTAL. A nave sucumbiu...";
+            }
+            if (gameState.day > 10) {
+                gameState.rescued = true;
+                gameState.message = "🚀 RESGATE CONCLUÍDO! VITÓRIA!";
+            }
+            renderGameUI();
+        }
+        
+        function performAction(id) {
+            if (gameState.gameOver || gameState.rescued) {
+                gameState.message = "Jogo encerrado. Reinicie.";
+                renderGameUI();
+                return;
+            }
+            let msg = "";
+            let success = true;
+            switch(id) {
+                case 1:
+                    if (gameState.energy >= 15) {
+                        let repair = 18 + Math.floor(Math.random() * 16);
+                        gameState.integrity = Math.min(MAX_VAL, gameState.integrity + repair);
+                        gameState.energy -= 15;
+                        msg = `🔧 Conserto: +${repair}% integridade. -15⚡`;
+                    } else { success=false; msg="⚠️ Energia insuficiente!"; }
+                    break;
+                case 2:
+                    if (gameState.energy >= 10) {
+                        let foodGain = 15 + Math.floor(Math.random() * 18);
+                        gameState.food = Math.min(MAX_VAL, gameState.food + foodGain);
+                        gameState.energy -= 10;
+                        msg = `🌱 Colheita: +${foodGain}🍞, -10⚡`;
+                    } else { success=false; msg="Energia baixa!"; }
+                    break;
+                case 3:
+                    if (gameState.energy >= 8) {
+                        let oxGain = 12 + Math.floor(Math.random() * 15);
+                        gameState.oxygen = Math.min(MAX_VAL, gameState.oxygen + oxGain);
+                        gameState.energy -= 8;
+                        msg = `💨 Oxigênio: +${oxGain}% O2.`;
+                    } else { success=false; msg="Energia insuficiente!"; }
+                    break;
+                case 4:
+                    if (gameState.energy >= 5) {
+                        gameState.energy -= 5;
+                        ecoActive = true;
+                        msg = `🔋 Modo econômico ativado para a próxima noite!`;
+                    } else { success=false; msg="Energia muito baixa!"; }
+                    break;
+                case 5:
+                    let r = Math.random();
+                    if (r < 0.5) {
+                        let lossE = 4+Math.floor(Math.random()*12);
+                        let lossO = 3+Math.floor(Math.random()*10);
+                        gameState.energy = Math.max(0, gameState.energy-lossE);
+                        gameState.oxygen = Math.max(0, gameState.oxygen-lossO);
+                        msg = `⚠️ Exploração arriscada: perdeu ${lossE}⚡ e ${lossO}💨`;
+                    } else if (r<0.85) {
+                        let gainF = 8+Math.floor(Math.random()*18);
+                        let gainI = 5+Math.floor(Math.random()*12);
+                        gameState.food = Math.min(MAX_VAL, gameState.food+gainF);
+                        gameState.integrity = Math.min(MAX_VAL, gameState.integrity+gainI);
+                        msg = `📦 Achados: +${gainF}🍞, +${gainI}% integridade!`;
+                    } else {
+                        let bonus = 12+Math.floor(Math.random()*20);
+                        gameState.energy = Math.min(MAX_VAL, gameState.energy+bonus);
+                        gameState.food = Math.min(MAX_VAL, gameState.food+bonus);
+                        msg = `✨ Cápsula de suprimentos: +${bonus} em energia e comida!`;
+                    }
+                    break;
+                default: return;
+            }
+            clamp();
+            if (success) {
+                gameState.message = msg + " (+1h)";
+                renderGameUI();
+                advanceHour();
+            } else {
+                gameState.message = msg + " (falhou)";
+                renderGameUI();
+            }
+            checkGameOver();
+        }
+        
+        function renderGameUI() {
+            const resourcesDiv = document.getElementById('resourcesPanel');
+            resourcesDiv.innerHTML = `
+                <div class="resource-card"><div class="resource-name">🔋 ENERGIA</div><div class="bar-bg"><div class="bar-fill" style="width: ${gameState.energy}%; background:#ffaa44;"></div></div><div class="resource-value">${Math.floor(gameState.energy)}%</div></div>
+                <div class="resource-card"><div class="resource-name">💨 OXIGÊNIO</div><div class="bar-bg"><div class="bar-fill" style="width: ${gameState.oxygen}%; background:#44ccff;"></div></div><div class="resource-value">${Math.floor(gameState.oxygen)}%</div></div>
+                <div class="resource-card"><div class="resource-name">🍞 COMIDA</div><div class="bar-bg"><div class="bar-fill" style="width: ${gameState.food}%; background:#6fbf4c;"></div></div><div class="resource-value">${Math.floor(gameState.food)}%</div></div>
+                <div class="resource-card"><div class="resource-name">🔧 INTEGRIDADE</div><div class="bar-bg"><div class="bar-fill" style="width: ${gameState.integrity}%; background:#dd88ff;"></div></div><div class="resource-value">${Math.floor(gameState.integrity)}%</div></div>
+            `;
+            const statusDiv = document.getElementById('statusMessage');
+            let info = `📅 DIA ${gameState.day}/10  🕒 ${gameState.hour}:00h<br>${gameState.message}`;
+            if (gameState.gameOver) info = `💀 GAME OVER 💀<br>${gameState.message}`;
+            if (gameState.rescued) info = `🏆 VITÓRIA! 🏆<br>${gameState.message}`;
+            statusDiv.innerHTML = info;
+            
+            const actionsDiv = document.getElementById('actionsContainer');
+            if (!gameState.gameOver && !gameState.rescued) {
+                actionsDiv.innerHTML = `
+                    <button class="action-btn" onclick="window.performGameAction(1)">⚙️ CONSERTAR</button>
+                    <button class="action-btn" onclick="window.performGameAction(2)">🌱 FAZENDA</button>
+                    <button class="action-btn" onclick="window.performGameAction(3)">💨 PURIFICAR</button>
+                    <button class="action-btn" onclick="window.performGameAction(4)">🔋 ECONÔMICO</button>
+                    <button class="action-btn" onclick="window.performGameAction(5)">🔍 EXPLORAR</button>
+                `;
+            } else {
+                actionsDiv.innerHTML = `<button class="action-btn" disabled style="grid-column: span 2;">⛔ JOGO FINALIZADO</button>`;
+            }
+        }
+        
+        window.performGameAction = (id) => performAction(id);
+        
+        function resetGame() {
+            gameState = {
+                day: 1, hour: 8, energy: 70, oxygen: 80, food: 60, integrity: 100,
+                gameOver: false, rescued: false, message: "Nave reiniciada. Boa sorte!"
+            };
+            ecoActive = false;
+            clamp();
+            renderGameUI();
+        }
+        
+        document.getElementById('resetGameBtn').addEventListener('click', resetGame);
+        renderGameUI();
+    </script>
+</body>
+</html>
+
+
